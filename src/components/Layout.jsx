@@ -141,7 +141,7 @@ export default function Layout({ children }) {
             <span className="sr-only">Затвори</span>
           </Button>
         </div>
-        <nav className="relative z-10 mt-8 min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto">
+        <nav className="relative z-10 mt-6 min-h-0 flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto">
           {[...nav, ...(isAdmin ? [{ label: "Админ", to: "/admin" }] : [])].map((item) => {
             const Icon = icons[item.to];
             const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
@@ -151,15 +151,15 @@ export default function Layout({ children }) {
                 to={item.to}
                 end={item.to === "/"}
                 onClick={() => setOpen(false)}
-                className={`group flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-bold transition-all ${
+                className={`group flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-bold transition-all ${
                   active
                     ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-nav"
                     : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 }`}
               >
-                <Icon className="h-5 w-5 shrink-0" />
+                <Icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
-                {active && <span className="ml-auto h-2 w-2 rotate-45 bg-brand-yellow" />}
+                {active && <span className="ml-auto h-1.5 w-1.5 rotate-45 bg-brand-yellow" />}
               </NavLink>
             );
           })}
