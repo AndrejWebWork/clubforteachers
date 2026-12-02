@@ -103,6 +103,7 @@ export const api = {
   addAttachment: (body) => request("/api/attachments", { method: "POST", body }),
   deleteAttachment: (id) => request(`/api/attachments/${id}`, { method: "DELETE" }),
   mail: () => request("/api/mail"),
+  inbox: () => request("/api/inbox"),
   sendMail: (body) => request("/api/mail", { method: "POST", body }),
   members: () => request("/api/members"),
   directory: () => request("/api/directory"),

@@ -10,6 +10,7 @@ export const images = {
 export const nav = [
   { label: "Главна табла", to: "/" },
   { label: "Огласна табла", to: "/oglasi" },
+  { label: "Пораки", to: "/poraki" },
   { label: "Обуки", to: "/obuki" },
   { label: "Ресурси", to: "/resursi" },
   { label: "Настани", to: "/nastani" },

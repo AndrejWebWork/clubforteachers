@@ -58,6 +58,7 @@ const icons = {
   "/forum": MessageCircle,
   "/clenovi": Users,
   "/oglasi": Megaphone,
+  "/poraki": Mail,
   "/kalendar": CalendarDays,
   "/admin": Shield,
 };

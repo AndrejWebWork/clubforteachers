@@ -6,7 +6,7 @@ import webpush from "web-push";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const calendarCategories = ["Обуки", "Настани", "Работилници", "Рокови", "Други активности"];
 const noticeMonths = ["ЈАНУАРИ", "ФЕВРУАРИ", "МАРТ", "АПРИЛ", "МАЈ", "ЈУНИ", "ЈУЛИ", "АВГУСТ", "СЕПТЕМВРИ", "ОКТОМВРИ", "НОЕМВРИ", "ДЕКЕМВРИ"];
-const kinds = new Set(["notice", "calendar", "forum"]);
+const kinds = new Set(["notice", "calendar", "forum", "mail"]);
 
 function envValue(name) {
   if (process.env[name]) return process.env[name];
@@ -338,19 +338,43 @@ async function unseenRows(pool, actor, kind) {
   return rows;
 }
 
+async function unseenMail(pool, actor) {
+  if (!actor?.startsWith("user:")) return [];
+  const userId = actor.slice(5);
+  const found = await pool.query("SELECT email FROM users WHERE id = $1", [userId]);
+  const email = found.rows[0]?.email;
+  if (!email) return [];
+  const { rows } = await pool.query(
+    `SELECT id, subject, sent_at
+     FROM mail
+     WHERE sent_at > COALESCE((SELECT seen_at FROM feed_seen WHERE actor = $1 AND kind = 'mail'), $3::timestamptz)
+       AND EXISTS (
+         SELECT 1 FROM jsonb_array_elements(COALESCE(recipients::jsonb, '[]'::jsonb)) r
+         WHERE lower(r->>'email') = lower($2) OR r->>'id' = $4
+       )
+     ORDER BY sent_at DESC
+     LIMIT 8`,
+    [actor, email, baseline, userId],
+  );
+  return rows;
+}
+
 export async function notificationBundle(pool, actor, forumCount) {
   const noticesUnseen = actor ? await unseenRows(pool, actor, "notice") : [];
   const calendarUnseen = actor ? await unseenRows(pool, actor, "calendar") : [];
+  const mailUnseen = actor ? await unseenMail(pool, actor) : [];
   const items = [
     ...noticesUnseen.map((row) => ({ kind: "Оглас", title: row.title, to: "/oglasi", createdAt: row.created_at })),
     ...calendarUnseen.map((row) => ({ kind: "Календар", title: row.title, to: "/kalendar", createdAt: row.created_at })),
+    ...mailUnseen.map((row) => ({ kind: "Порака", title: row.subject, to: "/poraki", createdAt: row.sent_at })),
   ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   if (forumCount > 0) items.unshift({ kind: "Форум", title: forumCount === 1 ? "1 нов одговор" : `${forumCount} нови одговори`, to: "/forum", createdAt: new Date().toISOString() });
   return {
-    count: noticesUnseen.length + calendarUnseen.length + forumCount,
+    count: noticesUnseen.length + calendarUnseen.length + forumCount + mailUnseen.length,
     notices: noticesUnseen.length,
     calendar: calendarUnseen.length,
     forum: forumCount,
+    mail: mailUnseen.length,
     items,
   };
 }

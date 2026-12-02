@@ -167,7 +167,7 @@ export function AppCompositor({ children }) {
               return local && local.views > post.views ? { ...post, views: local.views } : post;
             }),
           );
-          setUnreadCount(data.notifications?.notices || 0);
+          setUnreadCount(data.notifications?.count || 0);
           setAlerts(data.notifications?.items || []);
           setCatalog({
             resources: data.resources || [],
@@ -198,20 +198,20 @@ export function AppCompositor({ children }) {
   const markTopicView = useCallback(async (topicId) => {
     const data = await api.viewPost(topicId);
     setTopics((current) => current.map((topic) => (topic.id === topicId ? { ...topic, views: data.views } : topic)));
-    setUnreadCount(data.notices || 0);
+    setUnreadCount(data.count || 0);
     if (data.items) setAlerts(data.items);
   }, []);
 
   const refreshAlerts = useCallback(async () => {
     const notes = await api.notifications();
-    setUnreadCount(notes.notices || 0);
+    setUnreadCount(notes.count || 0);
     setAlerts(notes.items || []);
     return notes;
   }, []);
 
   const seeFeed = useCallback(async (kind) => {
     const notes = await api.seeFeed(kind);
-    setUnreadCount(notes.notices || 0);
+    setUnreadCount(notes.count || 0);
     setAlerts(notes.items || []);
   }, []);
 
@@ -307,7 +307,7 @@ export function AppCompositor({ children }) {
           setMenuOpen(false);
           try {
             const notes = await api.notifications();
-            setUnreadCount(notes.notices || 0);
+            setUnreadCount(notes.count || 0);
             setAlerts(notes.items || []);
           } catch {
             setUnreadCount(0);

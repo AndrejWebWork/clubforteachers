@@ -214,6 +214,41 @@ function mapMail(row) {
   };
 }
 
+function mailRecipients(row) {
+  const raw = row.recipients;
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function mailAddressedTo(row, user) {
+  const email = String(user.email || "").toLowerCase();
+  return mailRecipients(row).some((person) => {
+    if (person?.id && person.id === user.id) return true;
+    return String(person?.email || "").toLowerCase() === email;
+  });
+}
+
+function mapInbox(row) {
+  return {
+    id: row.id,
+    subject: row.subject,
+    message: row.message,
+    from: row.from_email,
+    sentAt: iso(row.sent_at),
+    attachments: Array.isArray(row.attachments)
+      ? row.attachments.map((item) => ({ name: item.name || "Прилог", url: item.url || "" }))
+      : [],
+  };
+}
+
 const postSelect = `
   SELECT p.id, p.title, p.category, p.author, p.author_id,
     (SELECT COUNT(*)::int FROM post_messages pm WHERE pm.post_id = p.id) AS replies,
@@ -641,6 +676,13 @@ async function handle(method, url, req) {
     return { status: 200, body: { messages: rows.map(mapMail) } };
   }
 
+  if (method === "GET" && url === "/api/inbox") {
+    const auth = await requireUser(req);
+    if (auth.error) return auth.error;
+    const { rows } = await pool.query("SELECT * FROM mail ORDER BY sent_at DESC");
+    return { status: 200, body: { messages: rows.filter((row) => mailAddressedTo(row, auth.user)).map(mapInbox) } };
+  }
+
   if (method === "GET" && url === "/api/events") {
     const { listEvents } = await import("./events.mjs");
     return { status: 200, body: { events: await listEvents(pool) } };
@@ -856,7 +898,7 @@ async function handle(method, url, req) {
     const forum = await unreadReplies(user);
     const { notificationBundle } = await import("./feeds.mjs");
     const bundle = await notificationBundle(pool, actor, forum);
-    return { status: 200, body: { views, unread: bundle.notices, notices: bundle.notices, items: bundle.items } };
+    return { status: 200, body: { views, unread: bundle.count, notices: bundle.notices, count: bundle.count, items: bundle.items } };
   }
 
   const replyMatch = url.match(/^\/api\/posts\/([^/]+)\/replies$/);
@@ -1125,15 +1167,15 @@ async function handle(method, url, req) {
     if (!subject || !message) return { status: 400, body: { error: "Насловот и пораката се задолжителни." } };
     let recipients = [];
     if (body.audience === "osnovno" || body.audience === "polno") {
-      const { rows } = await pool.query("SELECT name, email FROM users WHERE access = 'teacher' AND membership = $1", [body.audience]);
+      const { rows } = await pool.query("SELECT id, name, email FROM users WHERE access = 'teacher' AND membership = $1", [body.audience]);
       recipients = rows;
     } else if (body.allTeachers || body.audience === "all") {
-      const { rows } = await pool.query("SELECT name, email FROM users WHERE access = 'teacher'");
+      const { rows } = await pool.query("SELECT id, name, email FROM users WHERE access = 'teacher'");
       recipients = rows;
     } else {
       const ids = Array.isArray(body.recipientIds) ? body.recipientIds.map(String).filter((item) => /^[0-9a-f-]{36}$/i.test(item)) : [];
       if (ids.length) {
-        const { rows } = await pool.query("SELECT name, email FROM users WHERE id = ANY($1::uuid[])", [ids]);
+        const { rows } = await pool.query("SELECT id, name, email FROM users WHERE id = ANY($1::uuid[])", [ids]);
         recipients = rows;
       }
     }
@@ -1148,7 +1190,7 @@ async function handle(method, url, req) {
       subject,
       message,
       from: auth.user.email,
-      to: recipients.map((item) => ({ name: item.name, email: item.email })),
+      to: recipients.map((item) => ({ id: item.id, name: item.name, email: item.email })),
       attachments: files.map((item) => ({ id: item.id, name: item.name, url: item.url })),
       sentAt: new Date().toISOString(),
     };

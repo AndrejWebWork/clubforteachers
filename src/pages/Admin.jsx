@@ -506,15 +506,14 @@ export default function Admin() {
             onSubmit={(event) => {
               event.preventDefault();
               run(async () => {
-                const sent = await api.sendMail(mailForm);
-                const to = sent.message.to.map((item) => item.email).join(",");
-                window.location.href = `mailto:${to}?subject=${encodeURIComponent(sent.message.subject)}&body=${encodeURIComponent(sent.message.message)}`;
+                await api.sendMail(mailForm);
                 setMailForm({ subject: "", message: "", audience: "all", recipientIds: [], attachmentIds: [] });
-                setNotice("Пораката е запишана и се отвора во вашата е-пошта.");
+                setNotice("Пораката е испратена. Членовите ја гледаат во Пораки.");
               });
             }}
           >
             <h2 className="section-heading">Порака до наставници</h2>
+            <p className="text-sm text-muted-foreground">Се појавува кај членовите во Пораки, во менито на платформата.</p>
             <div className="flex flex-wrap gap-3 text-sm font-semibold text-brand-deep">
               {[["all", "Сите"], ["osnovno", "Основно членство"], ["polno", "Мастер членство"]].map(([id, label]) => (
                 <label key={id} className="flex items-center gap-2">
@@ -549,7 +548,7 @@ export default function Admin() {
                 ))}
               </div>
             )}
-            <Button type="submit">Испрати по е-пошта</Button>
+            <Button type="submit">Испрати порака</Button>
           </form>
           <section className="panel">
             <h2 className="section-heading">Испратени</h2>

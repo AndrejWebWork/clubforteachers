@@ -15,6 +15,7 @@ import CalendarPage from "./pages/Calendar";
 import LegalPage from "./pages/Legal";
 import Admin from "./pages/Admin";
 import Members from "./pages/Members";
+import Inbox from "./pages/Inbox";
 import NotFound from "./pages/NotFound";
 import Seo from "./components/Seo";
 
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/clenovi" element={<Members />} />
         <Route path="/clenovi/:memberId" element={<Members />} />
         <Route path="/oglasi" element={<Notices />} />
+        <Route path="/poraki" element={<Inbox />} />
         <Route path="/kalendar" element={<CalendarPage />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/objavi" element={<Navigate to="/obuki" replace />} />
