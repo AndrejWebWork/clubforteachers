@@ -111,6 +111,7 @@ export async function ensureLearning(pool) {
       level text NOT NULL,
       status text NOT NULL,
       image text NOT NULL DEFAULT 'webinar',
+      audience text NOT NULL DEFAULT 'all',
       video_url text NOT NULL DEFAULT '',
       duration_seconds numeric,
       module_no integer NOT NULL DEFAULT 1,
@@ -231,6 +232,7 @@ export async function ensureLearning(pool) {
   await pool.query("ALTER TABLE training_evaluations ADD COLUMN IF NOT EXISTS recommend text NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE trainings ADD COLUMN IF NOT EXISTS certificate_template text NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE trainings ADD COLUMN IF NOT EXISTS eval_questions jsonb NOT NULL DEFAULT '[]'::jsonb");
+  await pool.query("ALTER TABLE trainings ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'all'");
   await pool.query("ALTER TABLE training_evaluations ADD COLUMN IF NOT EXISTS answers jsonb NOT NULL DEFAULT '{}'::jsonb");
   await pool.query(`CREATE TABLE IF NOT EXISTS module_passes (
     user_id uuid NOT NULL,
@@ -265,6 +267,24 @@ async function ensureModules(pool) {
   }
 }
 
+function parseAudience(value) {
+  const next = String(value || "all").toLowerCase();
+  if (next === "osnovno" || next === "polno") return next;
+  return "all";
+}
+
+function canSeeTraining(audience, user) {
+  if (user?.role === "admin") return true;
+  const next = parseAudience(audience);
+  if (next === "all") return true;
+  if (!user) return false;
+  return (user.membership === "polno" ? "polno" : "osnovno") === next;
+}
+
+function hiddenTraining() {
+  return { status: 403, body: { error: "Оваа обука е наменета за друг вид членство." } };
+}
+
 function mapTraining(row, questions, progress, certificate, isAdmin) {
   return {
     id: row.id,
@@ -275,6 +295,7 @@ function mapTraining(row, questions, progress, certificate, isAdmin) {
     format: row.format,
     level: row.level,
     status: row.status,
+    audience: parseAudience(row.audience),
     image: row.image,
     videoUrl: row.video_url,
     module: Number(row.module_no) === 2 ? 2 : 1,
@@ -400,9 +421,10 @@ export async function listDocuments(pool) {
   }));
 }
 
-export async function listTrainings(pool, userId) {
+export async function listTrainings(pool, user) {
+  const userId = user?.id || null;
   const { rows } = await pool.query(
-    `SELECT id, title, category, description, duration, format, level, status, image, video_url, module_no, created_at,
+    `SELECT id, title, category, description, duration, format, level, status, audience, image, video_url, module_no, created_at,
       (SELECT COUNT(*)::int FROM training_modules m WHERE m.training_id = trainings.id) AS module_count,
       (SELECT COALESCE(SUM(m.duration_seconds), 0) FROM training_modules m WHERE m.training_id = trainings.id AND m.duration_seconds > 1) AS total_seconds,
       (SELECT COALESCE(SUM(LEAST(COALESCE(p.furthest_seconds, 0), m.duration_seconds)), 0)
@@ -415,7 +437,7 @@ export async function listTrainings(pool, userId) {
      FROM trainings ORDER BY created_at DESC`,
     [userId],
   );
-  return rows.map((row) => ({
+  return rows.filter((row) => canSeeTraining(row.audience, user)).map((row) => ({
     id: row.id,
     title: row.title,
     category: row.category,
@@ -424,6 +446,7 @@ export async function listTrainings(pool, userId) {
     format: row.format,
     level: row.level,
     status: row.status,
+    audience: parseAudience(row.audience),
     image: row.image,
     videoUrl: row.video_url,
     module: moduleNumber(row.module_no),
@@ -557,8 +580,8 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
 
   if (method === "GET" && url === "/api/trainings") {
     const auth = await requireUser(req);
-    const userId = auth.error ? null : auth.user.id;
-    return { status: 200, body: { trainings: await listTrainings(pool, userId) } };
+    const user = auth.error ? null : auth.user;
+    return { status: 200, body: { trainings: await listTrainings(pool, user) } };
   }
 
   if (method === "POST" && url === "/api/trainings") {
@@ -587,8 +610,8 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
     }
     const trainingId = fileId("obuka");
     await pool.query(
-      `INSERT INTO trainings (id, title, category, description, duration, format, level, status, image, video_url, module_no, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, NOW())`,
+      `INSERT INTO trainings (id, title, category, description, duration, format, level, status, audience, image, video_url, module_no, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, NOW())`,
       [
         trainingId,
         title,
@@ -598,6 +621,7 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
         text(body.format, 40) || "Онлајн",
         text(body.level, 40) || "Сите нивоа",
         text(body.status, 40) || "Отворена",
+        parseAudience(body.audience),
         cover || "project",
         videoUrl,
         moduleNumber(body.module),
@@ -647,6 +671,7 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
     if (auth.error) return auth.error;
     const training = await pool.query("SELECT * FROM trainings WHERE id = $1", [quizMatch[1]]);
     if (!training.rows[0]) return { status: 404, body: { error: "Обуката не е пронајдена." } };
+    if (!canSeeTraining(training.rows[0].audience, auth.user)) return hiddenTraining();
     const moduleNo = Number(body.module) === 2 ? 2 : 1;
     if (moduleNo === 2) {
       const first = await pool.query("SELECT 1 FROM module_passes WHERE user_id = $1 AND training_id = $2 AND module_no = 1", [auth.user.id, quizMatch[1]]);
@@ -681,8 +706,9 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
   if (method === "POST" && evaluationMatch) {
     const auth = await requireUser(req);
     if (auth.error) return auth.error;
-    const training = await pool.query("SELECT eval_questions FROM trainings WHERE id = $1", [evaluationMatch[1]]);
+    const training = await pool.query("SELECT eval_questions, audience FROM trainings WHERE id = $1", [evaluationMatch[1]]);
     if (!training.rows[0]) return { status: 404, body: { error: "Обуката не е пронајдена." } };
+    if (!canSeeTraining(training.rows[0].audience, auth.user)) return hiddenTraining();
     const defined = parseEvalQuestions(training.rows[0].eval_questions);
     const incoming = Array.isArray(body.answers) ? body.answers : [];
     let rating = Number(body.rating);
@@ -746,8 +772,9 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
   if (method === "POST" && progressMatch) {
     const auth = await requireUser(req);
     if (auth.error) return auth.error;
-    const training = await pool.query("SELECT video_url, duration_seconds FROM trainings WHERE id = $1", [progressMatch[1]]);
+    const training = await pool.query("SELECT video_url, duration_seconds, audience FROM trainings WHERE id = $1", [progressMatch[1]]);
     if (!training.rows[0]) return { status: 404, body: { error: "Обуката не е пронајдена." } };
+    if (!canSeeTraining(training.rows[0].audience, auth.user)) return hiddenTraining();
     if (body.moduleId) {
       const moduleRow = await pool.query("SELECT id, video_url, duration_seconds FROM training_modules WHERE id = $1 AND training_id = $2", [text(body.moduleId, 40), progressMatch[1]]);
       if (!moduleRow.rows[0]) return { status: 404, body: { error: "Модулот не е пронајден." } };
@@ -875,6 +902,7 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
     if (auth.error) return auth.error;
     const { rows } = await pool.query("SELECT * FROM trainings WHERE id = $1", [trainingMatch[1]]);
     if (!rows[0]) return { status: 404, body: { error: "Обуката не е пронајдена." } };
+    if (!canSeeTraining(rows[0].audience, auth.user)) return hiddenTraining();
     const questions = await questionsFor(pool, trainingMatch[1]);
     const progress = await pool.query("SELECT * FROM training_progress WHERE user_id = $1 AND training_id = $2", [auth.user.id, trainingMatch[1]]);
     const certificate = await pool.query("SELECT id FROM certificates WHERE user_id = $1 AND training_id = $2", [auth.user.id, trainingMatch[1]]);
@@ -969,7 +997,8 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
       `UPDATE trainings SET title = $1, category = $2, description = $3, duration = $4, format = $5, level = $6, status = $7,
         video_url = CASE WHEN $8 = '' THEN video_url ELSE $8 END,
         module_no = CASE WHEN $10 = 0 THEN module_no ELSE $10 END,
-        image = CASE WHEN $11 = '' THEN image ELSE $11 END
+        image = CASE WHEN $11 = '' THEN image ELSE $11 END,
+        audience = CASE WHEN $12 IS NULL THEN audience ELSE $12 END
        WHERE id = $9`,
       [
         title,
@@ -983,6 +1012,7 @@ export async function handleLearning({ pool, method, url, req, body, requireUser
         trainingMatch[1],
         body.module ? moduleNumber(body.module) : 0,
         cover,
+        Object.hasOwn(body, "audience") ? parseAudience(body.audience) : null,
       ],
     );
     if (!updated.rowCount) return { status: 404, body: { error: "Обуката не е пронајдена." } };

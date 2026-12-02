@@ -7,6 +7,25 @@ import { Button, FilePick, SuccessPop, uploadFailed } from "./ui";
 
 const inputClass = "h-11 w-full rounded-md border bg-card px-3 text-sm outline-none ring-ring focus:ring-2";
 
+function audienceLabel(value) {
+  if (value === "polno") return "Мастер";
+  if (value === "osnovno") return "Основно";
+  return "Сите";
+}
+
+function AudienceSelect({ value, onChange }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-bold text-brand-deep">Видливи за</span>
+      <select className={inputClass} value={value || "all"} onChange={(event) => onChange(event.target.value)}>
+        <option value="all">Сите</option>
+        <option value="osnovno">Основно</option>
+        <option value="polno">Мастер</option>
+      </select>
+    </label>
+  );
+}
+
 const emptyQuestion = (module = 1) => ({ prompt: "", options: ["", "", "", ""], correctIndex: 0, module });
 const blankWizard = () => ({
   title: "",
@@ -14,6 +33,7 @@ const blankWizard = () => ({
   duration: "180 минути",
   format: "Онлајн",
   status: "Отворена",
+  audience: "all",
   certificateLine: "",
   m1: { blurb: "", link: "" },
   m2: { blurb: "", link: "" },
@@ -182,6 +202,7 @@ export default function TrainingAdmin() {
               format: wizard.format,
               level: "Сите нивоа",
               status: wizard.status,
+              audience: wizard.audience,
               certificateLine: wizard.certificateLine,
             },
             module1: { blurb: wizard.m1.blurb, link: wizard.m1.link.trim(), file: video1 || file1.current?.files?.[0], cover: coverFile || coverRef.current?.files?.[0] },
@@ -214,6 +235,7 @@ export default function TrainingAdmin() {
               <option>Отворена</option>
               <option>Затворена</option>
             </select>
+            <AudienceSelect value={wizard.audience} onChange={(audience) => setWizard({ ...wizard, audience })} />
             <div className="text-sm font-bold text-brand-deep">
               Насловна слика
               <FilePick inputRef={coverRef} accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => setCoverFile(event.target.files?.[0] || null)} />
@@ -287,7 +309,7 @@ export default function TrainingAdmin() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <b className="text-brand-deep">{item.title}</b>
-                <p className="text-sm text-muted-foreground">{item.category} · Модул {item.module || 1} · {item.status} · {item.videoUrl ? "со видео" : "без видео"}</p>
+                <p className="text-sm text-muted-foreground">{item.category} · {audienceLabel(item.audience)} · Модул {item.module || 1} · {item.status} · {item.videoUrl ? "со видео" : "без видео"}</p>
                 <div className="mt-2">
                   <span className="block text-xs font-bold text-brand-deep">Смени cover</span>
                   <FilePick
@@ -331,6 +353,7 @@ export default function TrainingAdmin() {
                       format: training.format || "",
                       level: training.level || "Сите нивоа",
                       status: training.status === "Затворена" ? "Затворена" : "Отворена",
+                      audience: training.audience || "all",
                       module: training.module || 1,
                       videoLink: "",
                       certificateLine: training.certificateLine || "",
@@ -405,6 +428,7 @@ export default function TrainingAdmin() {
                 format: course.format,
                 level: course.level,
                 status: course.status,
+                audience: course.audience,
                 module: Number(course.module),
                 certificateLine: course.certificateLine,
                 evalQuestions: (course.evalQuestions || []).filter((item) => item.prompt.trim()),
@@ -428,6 +452,7 @@ export default function TrainingAdmin() {
               <option>Отворена</option>
               <option>Затворена</option>
             </select>
+            <AudienceSelect value={course.audience} onChange={(audience) => setCourse({ ...course, audience })} />
             <select className={inputClass} value={course.module} onChange={(event) => setCourse({ ...course, module: Number(event.target.value) })}>
               <option value={1}>Модул 1</option>
               <option value={2}>Модул 2</option>

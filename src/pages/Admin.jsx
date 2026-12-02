@@ -5,6 +5,7 @@ import { useApp } from "../compositor/AppCompositor";
 import { api } from "../api";
 import { placeCover, placeFile, uploadStatus, uploadVideoFile } from "../media";
 import TrainingAdmin from "../components/TrainingAdmin";
+import MasterclassAdmin from "../components/MasterclassAdmin";
 import FeedAdmin from "../components/FeedAdmin";
 import EventAdmin from "../components/EventAdmin";
 import { Button, FilePick, OtherSelect, PageHeader, SuccessPop, uploadFailed } from "../components/ui";
@@ -151,7 +152,12 @@ export default function Admin() {
       {notice && <p className="mb-4 text-sm font-semibold text-brand-deep">{notice}</p>}
       <SuccessPop title={done?.title} text={done?.text} onClose={() => setDone(null)} />
 
-      {tab === "trainings" && <TrainingAdmin />}
+      {tab === "trainings" && (
+        <>
+          <TrainingAdmin />
+          <MasterclassAdmin />
+        </>
+      )}
       {tab === "notices" && <FeedAdmin kind="notice" />}
       {tab === "calendar" && <FeedAdmin kind="calendar" />}
       {tab === "events" && <EventAdmin />}

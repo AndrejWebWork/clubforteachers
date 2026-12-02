@@ -265,7 +265,7 @@ const postSelect = `
   LEFT JOIN post_messages m ON m.post_id = p.id
 `;
 
-const SCHEMA_VERSION = "2026-11-27-event-deadline";
+const SCHEMA_VERSION = "2026-12-02-training-audience";
 
 async function setup() {
   try {
@@ -490,7 +490,7 @@ async function handle(method, url, req) {
       listCalendar(pool),
       listResources(pool),
       listDocuments(pool),
-      listTrainings(pool, user.id),
+      listTrainings(pool, user),
       listEvents(pool),
       listMasterclasses(pool, user),
       unreadReplies(user),
