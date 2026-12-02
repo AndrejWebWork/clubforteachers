@@ -956,6 +956,22 @@ button.cal-item:hover {
   flex-shrink: 0;
   display: inline-block;
 }
+.sidebar-link {
+  display: flex;
+  min-height: 1.9rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.35rem;
+  padding: 0 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.sidebar-link svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
 .recommend-btn {
   border: 1.5px dashed color-mix(in oklab, var(--brand-yellow) 70%, transparent);
   justify-content: center;

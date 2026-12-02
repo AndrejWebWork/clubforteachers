@@ -128,7 +128,7 @@ export default function Layout({ children }) {
         <button className="fixed inset-0 z-30 bg-foreground/30 md:hidden" aria-label="Затвори мени" onClick={() => setOpen(false)} />
       )}
       <aside
-        className={`sidebar-pattern fixed inset-y-0 left-0 z-40 flex w-[min(252px,88vw)] flex-col overflow-hidden bg-sidebar px-4 py-6 text-sidebar-foreground transition-transform md:sticky md:top-0 md:h-screen md:w-[252px] ${
+        className={`sidebar-pattern fixed inset-y-0 left-0 z-40 flex w-[min(252px,88vw)] flex-col overflow-hidden bg-sidebar px-4 py-4 text-sidebar-foreground transition-transform md:sticky md:top-0 md:h-screen md:w-[252px] ${
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
@@ -141,7 +141,7 @@ export default function Layout({ children }) {
             <span className="sr-only">Затвори</span>
           </Button>
         </div>
-        <nav className="relative z-10 mt-8 min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto">
+        <nav className="relative z-10 mt-4 min-h-0 flex-1 overflow-hidden">
           {[...nav, ...(isAdmin ? [{ label: "Админ", to: "/admin" }] : [])].map((item) => {
             const Icon = icons[item.to];
             const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
@@ -151,13 +151,13 @@ export default function Layout({ children }) {
                 to={item.to}
                 end={item.to === "/"}
                 onClick={() => setOpen(false)}
-                className={`group flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-bold transition-all ${
+                className={`sidebar-link ${
                   active
                     ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-nav"
                     : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 }`}
               >
-                <Icon className="h-5 w-5 shrink-0" />
+                <Icon />
                 <span>{item.label}</span>
                 {active && <span className="ml-auto h-2 w-2 rotate-45 bg-brand-yellow" />}
               </NavLink>
